@@ -112,7 +112,6 @@ export function PublicLayout({
   };
 
   const socialEntries = [
-    { label: 'LinkedIn', href: siteContent.socialLinks?.linkedin },
     { label: 'X / Twitter', href: siteContent.socialLinks?.twitter },
     { label: 'YouTube', href: siteContent.socialLinks?.youtube },
   ].filter((s): s is { label: string; href: string } => Boolean(s.href && /^https?:\/\//i.test(s.href)));
@@ -438,7 +437,7 @@ export function PublicLayout({
                 className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 rounded-lg shadow-[0_0_14px_rgba(59,130,246,0.35)] hover:shadow-[0_0_18px_rgba(96,165,250,0.5)] transition-all duration-200 whitespace-nowrap"
               />
               <SocialIconsRow
-                onConfigureFacebook={isAdmin ? () => onNavigate('/admin/content') : undefined}
+                onConfigureSocial={isAdmin ? () => onNavigate('/admin/content') : undefined}
               />
             </div>
           </div>
