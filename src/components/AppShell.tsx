@@ -140,14 +140,14 @@ export function AppShell({
         <button
           type="button"
           onClick={() => handleNav(isAdminRoute ? '/admin' : '/dashboard')}
-          className="inline-flex items-center gap-2.5 text-base font-semibold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0"
+          aria-label={publicSettings.appName || 'AI Interview Pro'}
+          className="inline-flex items-center shrink-0 rounded-lg bg-black px-2 py-1 ring-1 ring-slate-900/15 dark:ring-blue-500/30 shadow-sm"
         >
           <img
-            src="/brand-logo.jpg"
+            src="/assets/aistudio/WhatsApp_Image_2026-12-30_at_8.09.57_PM_6200a6ab.jpeg"
             alt={`${publicSettings.appName || 'AI Interview Pro'} logo`}
-            className="w-7 h-7 rounded-lg object-cover shrink-0"
+            className="h-8 w-auto max-w-[175px] object-contain brightness-110 contrast-105"
           />
-          <span>{publicSettings.appName || 'AI Interview Pro'}</span>
         </button>
         <button
           type="button"

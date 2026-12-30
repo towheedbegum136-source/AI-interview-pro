@@ -8,6 +8,7 @@ import { Loader2, ShieldAlert } from 'lucide-react';
 import { AppDownloadPopup } from './components/AppDownloadPopup';
 import { AppShell } from './components/AppShell';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { WhatsAppFloatingButton } from './components/WhatsAppButton';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SettingsProvider } from './context/SettingsContext';
@@ -294,6 +295,7 @@ function AppRouter() {
       <SubscriptionProvider userId={user?.uid || null}>
         {renderContent()}
         <WhatsAppFloatingButton />
+        <OfflineIndicator />
         <AppDownloadPopup suppressed={path.startsWith('/interview/')} />
       </SubscriptionProvider>
     </SettingsProvider>

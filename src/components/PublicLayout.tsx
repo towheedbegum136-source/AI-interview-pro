@@ -141,14 +141,14 @@ export function PublicLayout({
           <button
             type="button"
             onClick={() => handleLink('/')}
-            className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0"
+            aria-label={brandName}
+            className="inline-flex items-center shrink-0 rounded-lg bg-black px-2 py-1 ring-1 ring-slate-900/15 dark:ring-blue-500/30 shadow-sm transition-transform duration-200 hover:scale-[1.02]"
           >
             <img
-              src="/brand-logo.jpg"
+              src="/assets/aistudio/WhatsApp_Image_2026-12-30_at_8.09.57_PM_6200a6ab.jpeg"
               alt={`${brandName} logo`}
-              className="w-8 h-8 rounded-lg object-cover shrink-0"
+              className="h-8 sm:h-9 w-auto object-contain brightness-110 contrast-105"
             />
-            <span>{brandName}</span>
           </button>
 
           <nav
@@ -287,14 +287,14 @@ export function PublicLayout({
               type="button"
               onClick={() => handleLink('/')}
               tabIndex={menuOpen ? 0 : -1}
-              className="inline-flex items-center gap-2.5 text-base font-bold tracking-tight text-white whitespace-nowrap"
+              aria-label={brandName}
+              className="inline-flex items-center shrink-0 rounded-lg bg-black px-2 py-1 ring-1 ring-blue-400/30"
             >
               <img
-                src="/brand-logo.jpg"
+                src="/assets/aistudio/WhatsApp_Image_2026-12-30_at_8.09.57_PM_6200a6ab.jpeg"
                 alt={`${brandName} logo`}
-                className="w-8 h-8 rounded-lg object-cover shrink-0 ring-1 ring-blue-400/30"
+                className="h-8 w-auto object-contain brightness-110 contrast-105"
               />
-              <span>{brandName}</span>
             </button>
             <button
               type="button"
@@ -401,13 +401,12 @@ export function PublicLayout({
       <footer className="bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="md:col-span-2 space-y-3">
-            <div className="inline-flex items-center gap-2.5">
+            <div className="inline-flex items-center rounded-xl bg-black px-2.5 py-1.5 ring-1 ring-slate-900/15 dark:ring-blue-500/30 shadow-sm">
               <img
-                src="/brand-logo.jpg"
+                src="/assets/aistudio/WhatsApp_Image_2026-12-30_at_8.09.57_PM_6200a6ab.jpeg"
                 alt={`${brandName} logo`}
-                className="w-7 h-7 rounded-lg object-cover shrink-0"
+                className="h-10 w-auto object-contain brightness-110 contrast-105"
               />
-              <p className="text-base font-bold text-slate-900 dark:text-slate-100">{brandName}</p>
             </div>
             <p className="text-sm text-slate-600 dark:text-slate-400 max-w-sm leading-relaxed">
               {publicSettings.tagline || 'Structured, realistic interview preparation across every profession and experience level.'}

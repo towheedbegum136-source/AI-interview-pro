@@ -3,6 +3,8 @@ import { ArrowUpRight } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
 
 export const DEFAULT_INSTAGRAM_URL = 'https://www.instagram.com/AI_interview_pro/';
+export const DEFAULT_FACEBOOK_URL = 'https://www.facebook.com/share/1FduStAPaK/';
+export const DEFAULT_LINKEDIN_URL = 'https://www.linkedin.com/in/ahadkhan-mohb-176030392';
 export const INSTAGRAM_HANDLE = '@AI_interview_pro';
 
 function isSafeHttpUrl(raw?: string): string | null {
@@ -69,8 +71,8 @@ export function SocialIconsRow({
   const [hint, setHint] = useState<'facebook' | 'linkedin' | null>(null);
 
   const instagramUrl = isSafeHttpUrl(siteContent.socialLinks?.instagram) || DEFAULT_INSTAGRAM_URL;
-  const facebookUrl = isSafeHttpUrl(siteContent.socialLinks?.facebook);
-  const linkedinUrl = isSafeHttpUrl(siteContent.socialLinks?.linkedin);
+  const facebookUrl = isSafeHttpUrl(siteContent.socialLinks?.facebook) || DEFAULT_FACEBOOK_URL;
+  const linkedinUrl = isSafeHttpUrl(siteContent.socialLinks?.linkedin) || DEFAULT_LINKEDIN_URL;
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -170,8 +172,8 @@ export function SocialConnectSection({
   const [hint, setHint] = useState<'facebook' | 'linkedin' | null>(null);
 
   const instagramUrl = isSafeHttpUrl(siteContent.socialLinks?.instagram) || DEFAULT_INSTAGRAM_URL;
-  const facebookUrl = isSafeHttpUrl(siteContent.socialLinks?.facebook);
-  const linkedinUrl = isSafeHttpUrl(siteContent.socialLinks?.linkedin);
+  const facebookUrl = isSafeHttpUrl(siteContent.socialLinks?.facebook) || DEFAULT_FACEBOOK_URL;
+  const linkedinUrl = isSafeHttpUrl(siteContent.socialLinks?.linkedin) || DEFAULT_LINKEDIN_URL;
 
   return (
     <section

@@ -446,11 +446,11 @@ export const DEFAULT_SITE_CONTENT: SiteContentSettings = {
   contactEmail: 'towheedbegum136@gmail.com',
   contactLocation: 'Global · Online Platform',
   socialLinks: {
-    linkedin: '',
+    linkedin: 'https://www.linkedin.com/in/ahadkhan-mohb-176030392',
     twitter: '',
     youtube: '',
     instagram: 'https://www.instagram.com/AI_interview_pro/',
-    facebook: '',
+    facebook: 'https://www.facebook.com/share/1FduStAPaK/',
   },
   faqs: [
     {

@@ -98,15 +98,17 @@ export function AuthPage({
         <button
           type="button"
           onClick={() => onNavigate('/')}
-          className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
+          aria-label={`Back to ${brandName}`}
+          className="inline-flex items-center gap-2.5 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
         >
-          <ArrowLeft className="w-4 h-4" />
-          <img
-            src="/brand-logo.jpg"
-            alt={`${brandName} logo`}
-            className="w-6 h-6 rounded-md object-cover shrink-0"
-          />
-          <span>{brandName}</span>
+          <ArrowLeft className="w-4 h-4 shrink-0" />
+          <span className="inline-flex items-center rounded-lg bg-black px-2 py-1 ring-1 ring-slate-900/15 dark:ring-blue-500/30">
+            <img
+              src="/assets/aistudio/WhatsApp_Image_2026-12-30_at_8.09.57_PM_6200a6ab.jpeg"
+              alt={`${brandName} logo`}
+              className="h-7 w-auto object-contain brightness-110 contrast-105"
+            />
+          </span>
         </button>
 
         <button
@@ -121,13 +123,12 @@ export function AuthPage({
 
       <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
         <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8">
-          <div className="flex items-center gap-2.5 mb-4">
+          <div className="inline-flex items-center rounded-xl bg-black px-3 py-1.5 ring-1 ring-slate-900/15 dark:ring-blue-500/30 shadow-sm mb-4">
             <img
-              src="/brand-logo.jpg"
+              src="/assets/aistudio/WhatsApp_Image_2026-12-30_at_8.09.57_PM_6200a6ab.jpeg"
               alt={`${brandName} logo`}
-              className="w-9 h-9 rounded-lg object-cover shrink-0"
+              className="h-10 w-auto object-contain brightness-110 contrast-105"
             />
-            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">{brandName}</span>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             {adminIntent

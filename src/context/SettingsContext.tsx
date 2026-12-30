@@ -100,6 +100,14 @@ export function SettingsProvider({
               typeof data.socialLinks?.instagram === 'string' && data.socialLinks.instagram.trim()
                 ? data.socialLinks.instagram.trim()
                 : DEFAULT_SITE_CONTENT.socialLinks.instagram,
+            facebook:
+              typeof data.socialLinks?.facebook === 'string' && data.socialLinks.facebook.trim()
+                ? data.socialLinks.facebook.trim()
+                : DEFAULT_SITE_CONTENT.socialLinks.facebook,
+            linkedin:
+              typeof data.socialLinks?.linkedin === 'string' && data.socialLinks.linkedin.trim()
+                ? data.socialLinks.linkedin.trim()
+                : DEFAULT_SITE_CONTENT.socialLinks.linkedin,
           },
           faqs: Array.isArray(data.faqs) ? data.faqs : DEFAULT_SITE_CONTENT.faqs,
           testimonials: Array.isArray(data.testimonials) ? data.testimonials : [],
