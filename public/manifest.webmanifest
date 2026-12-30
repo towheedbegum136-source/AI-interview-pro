@@ -1,0 +1,17 @@
+{
+  "name": "AI Interview Pro",
+  "short_name": "AI Interview",
+  "description": "Universal AI interview preparation, CV analysis, CV maker, and career coaching.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    {
+      "src": "/brand-logo.jpg",
+      "sizes": "1024x1024",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

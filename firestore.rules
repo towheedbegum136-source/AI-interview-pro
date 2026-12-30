@@ -1,0 +1,634 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Global Primitives ----------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'towheedbegum136@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOptionalNumber(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isValidBoundedList(data, key, maxLen) {
+      return !(key in data) || (data[key] is list && data[key].size() <= maxLen);
+    }
+
+    function isValidStringArray(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // ---------- Entity Validators ----------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'role', 'status',
+          'headline', 'industry', 'experienceLevel', 'targetRole',
+          'phone', 'bio', 'photoURL', 'interviewsCompleted', 'averageScore',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['candidate', 'admin']
+        && data.status in ['active', 'suspended']
+        && isValidOptionalString(data, 'headline', 180)
+        && isValidOptionalString(data, 'industry', 100)
+        && isValidOptionalString(data, 'experienceLevel', 60)
+        && isValidOptionalString(data, 'targetRole', 120)
+        && isValidOptionalString(data, 'phone', 40)
+        && isValidOptionalString(data, 'bio', 1200)
+        && isValidOptionalString(data, 'photoURL', 500)
+        && isValidOptionalNumber(data, 'interviewsCompleted', 0, 100000)
+        && isValidOptionalNumber(data, 'averageScore', 0, 100)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPublicSettings(data) {
+      return data.keys().hasAll(['appName', 'interviewerName', 'whatsappNumber', 'whatsappDefaultMessage', 'updatedAt'])
+        && data.keys().hasOnly([
+          'appName', 'tagline', 'interviewerName', 'interviewerTitle',
+          'interviewerAvatarUrl', 'interviewerVoiceStyle', 'interviewerAppearance',
+          'whatsappNumber', 'whatsappDefaultMessage', 'appDownloadUrl', 'supportedLanguages',
+          'defaultDurationMinutes', 'defaultDifficulty', 'updatedAt'
+        ])
+        && data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 80
+        && isValidOptionalString(data, 'tagline', 180)
+        && data.interviewerName is string && data.interviewerName.size() >= 1 && data.interviewerName.size() <= 80
+        && isValidOptionalString(data, 'interviewerTitle', 120)
+        && isValidOptionalString(data, 'interviewerAvatarUrl', 600)
+        && isValidOptionalString(data, 'interviewerVoiceStyle', 80)
+        && (!('interviewerAppearance' in data) || data.interviewerAppearance in ['studio', 'minimal', 'classic'])
+        && data.whatsappNumber is string && data.whatsappNumber.size() <= 24 && data.whatsappNumber.matches('^[0-9]{0,20}$')
+        && data.whatsappDefaultMessage is string && data.whatsappDefaultMessage.size() <= 400
+        && isValidOptionalString(data, 'appDownloadUrl', 600)
+        && (!('supportedLanguages' in data) || isValidStringArray(data.supportedLanguages, 30))
+        && isValidOptionalNumber(data, 'defaultDurationMinutes', 5, 120)
+        && (!('defaultDifficulty' in data) || data.defaultDifficulty in ['Beginner', 'Intermediate', 'Advanced', 'Executive'])
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAiSettings(data) {
+      return data.keys().hasAll(['modelName', 'systemInstructions', 'maxQuestionsPerInterview', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly([
+          'modelName', 'systemInstructions', 'evaluationCriteria',
+          'maxQuestionsPerInterview', 'updatedAt', 'updatedBy'
+        ])
+        && data.modelName in ['gemini-helium', 'gemini-4-neon', 'gemini-3.5-flash-lite']
+        && data.systemInstructions is string && data.systemInstructions.size() <= 4000
+        && (!('evaluationCriteria' in data) || isValidStringArray(data.evaluationCriteria, 20))
+        && data.maxQuestionsPerInterview is number && data.maxQuestionsPerInterview >= 2 && data.maxQuestionsPerInterview <= 30
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() <= 128;
+    }
+
+    function isValidPricingSettings(data) {
+      return data.keys().hasAll(['currency', 'currencySymbol', 'enforceLimits', 'plans', 'updatedAt'])
+        && data.keys().hasOnly(['currency', 'currencySymbol', 'enforceLimits', 'plans', 'updatedAt'])
+        && data.currency is string && data.currency.size() >= 3 && data.currency.size() <= 6
+        && data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 4
+        && data.enforceLimits is bool
+        && data.plans is list && data.plans.size() >= 1 && data.plans.size() <= 6
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteContent(data) {
+      return data.keys().hasAll(['heroHeadline', 'aboutMission', 'aboutVision', 'faqs', 'testimonials', 'updatedAt'])
+        && data.keys().hasOnly([
+          'heroHeadline', 'heroSubheadline', 'aboutMission', 'aboutVision',
+          'aboutWhatIs', 'aboutHowAiWorks', 'aboutWhyChoose', 'aboutGoals',
+          'contactEmail', 'contactLocation', 'socialLinks', 'faqs', 'testimonials', 'updatedAt'
+        ])
+        && data.heroHeadline is string && data.heroHeadline.size() >= 3 && data.heroHeadline.size() <= 200
+        && isValidOptionalString(data, 'heroSubheadline', 600)
+        && data.aboutMission is string && data.aboutMission.size() <= 2000
+        && data.aboutVision is string && data.aboutVision.size() <= 2000
+        && isValidOptionalString(data, 'aboutWhatIs', 2500)
+        && isValidOptionalString(data, 'aboutHowAiWorks', 2500)
+        && isValidBoundedList(data, 'aboutWhyChoose', 12)
+        && isValidOptionalString(data, 'aboutGoals', 2000)
+        && isValidOptionalString(data, 'contactEmail', 254)
+        && isValidOptionalString(data, 'contactLocation', 160)
+        && (!('socialLinks' in data) || data.socialLinks is map)
+        && data.faqs is list && data.faqs.size() <= 40
+        && data.testimonials is list && data.testimonials.size() <= 30
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubscription(data, userId) {
+      return data.keys().hasAll(['userId', 'planId', 'billingCycle', 'status', 'source', 'updatedAt'])
+        && data.keys().hasOnly([
+          'userId', 'userEmail', 'planId', 'billingCycle', 'status', 'source',
+          'stripeCustomerId', 'stripeSubscriptionId', 'currentPeriodEnd', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId && isValidId(data.userId)
+        && isValidOptionalString(data, 'userEmail', 254)
+        && data.planId in ['free', 'pro', 'premium']
+        && data.billingCycle in ['monthly', 'yearly']
+        && data.status in ['active', 'canceled', 'past_due']
+        && data.source in ['stripe', 'admin', 'default']
+        && isValidOptionalString(data, 'stripeCustomerId', 120)
+        && isValidOptionalString(data, 'stripeSubscriptionId', 120)
+        && isValidOptionalString(data, 'currentPeriodEnd', 64)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInterview(data) {
+      return data.keys().hasAll([
+          'userId', 'jobTitle', 'industry', 'experienceLevel',
+          'interviewType', 'difficulty', 'language', 'durationMinutes',
+          'status', 'questionCount', 'targetQuestionCount', 'startedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'jobTitle', 'industry', 'experienceLevel',
+          'interviewType', 'difficulty', 'language', 'durationMinutes',
+          'cvId', 'cvContextSummary', 'status', 'questionCount',
+          'targetQuestionCount', 'overallScore', 'startedAt', 'updatedAt', 'completedAt'
+        ])
+        && data.userId is string && isValidId(data.userId)
+        && data.jobTitle is string && data.jobTitle.size() >= 2 && data.jobTitle.size() <= 120
+        && data.industry is string && data.industry.size() >= 2 && data.industry.size() <= 100
+        && data.experienceLevel is string && data.experienceLevel.size() <= 60
+        && data.interviewType in ['HR', 'Technical', 'Behavioral', 'Practical', 'Managerial', 'Expert', 'Complete Mock']
+        && data.difficulty in ['Beginner', 'Intermediate', 'Advanced', 'Executive']
+        && data.language is string && data.language.size() >= 2 && data.language.size() <= 50
+        && data.durationMinutes is number && data.durationMinutes >= 5 && data.durationMinutes <= 120
+        && isValidOptionalString(data, 'cvId', 128)
+        && isValidOptionalString(data, 'cvContextSummary', 2000)
+        && data.status in ['in_progress', 'completed', 'abandoned']
+        && data.questionCount is number && data.questionCount >= 0 && data.questionCount <= 40
+        && data.targetQuestionCount is number && data.targetQuestionCount >= 1 && data.targetQuestionCount <= 40
+        && isValidOptionalNumber(data, 'overallScore', 0, 100)
+        && data.startedAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('completedAt' in data) || data.completedAt is timestamp);
+    }
+
+    function isValidTurn(data) {
+      return data.keys().hasAll(['turnNumber', 'userId', 'question', 'inputMode', 'createdAt'])
+        && data.keys().hasOnly([
+          'turnNumber', 'userId', 'question', 'questionCategory',
+          'answer', 'inputMode', 'scoreOverall', 'scores',
+          'feedback', 'exampleAnswer', 'createdAt'
+        ])
+        && data.turnNumber is number && data.turnNumber >= 1 && data.turnNumber <= 50
+        && data.userId is string && isValidId(data.userId)
+        && data.question is string && data.question.size() >= 1 && data.question.size() <= 2000
+        && isValidOptionalString(data, 'questionCategory', 80)
+        && isValidOptionalString(data, 'answer', 8000)
+        && data.inputMode in ['text', 'voice']
+        && isValidOptionalNumber(data, 'scoreOverall', 0, 10)
+        && (!('scores' in data) || data.scores is map)
+        && isValidOptionalString(data, 'feedback', 3000)
+        && isValidOptionalString(data, 'exampleAnswer', 3000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['interviewId', 'userId', 'jobTitle', 'industry', 'overallScore', 'summary', 'createdAt'])
+        && data.keys().hasOnly([
+          'interviewId', 'userId', 'jobTitle', 'industry', 'interviewType', 'experienceLevel',
+          'overallScore', 'technicalKnowledge', 'communication', 'confidenceRating', 'problemSolving',
+          'answerQuality', 'roleSuitability', 'grammarFeedback', 'languageNotes', 'strengths', 'weaknesses',
+          'questionsToImprove', 'recommendations', 'suggestedPracticeQuestions', 'scoreDisclaimer', 'summary', 'createdAt'
+        ])
+        && data.interviewId is string && isValidId(data.interviewId)
+        && data.userId is string && isValidId(data.userId)
+        && data.jobTitle is string && data.jobTitle.size() <= 120
+        && data.industry is string && data.industry.size() <= 100
+        && isValidOptionalString(data, 'interviewType', 40)
+        && isValidOptionalString(data, 'experienceLevel', 60)
+        && data.overallScore is number && data.overallScore >= 0 && data.overallScore <= 100
+        && isValidOptionalNumber(data, 'technicalKnowledge', 0, 100)
+        && isValidOptionalNumber(data, 'communication', 0, 100)
+        && isValidOptionalNumber(data, 'confidenceRating', 0, 100)
+        && isValidOptionalNumber(data, 'problemSolving', 0, 100)
+        && isValidOptionalNumber(data, 'answerQuality', 0, 100)
+        && isValidOptionalNumber(data, 'roleSuitability', 0, 100)
+        && isValidOptionalString(data, 'grammarFeedback', 2000)
+        && isValidOptionalString(data, 'languageNotes', 2000)
+        && isValidOptionalString(data, 'scoreDisclaimer', 600)
+        && isValidBoundedList(data, 'strengths', 15)
+        && isValidBoundedList(data, 'weaknesses', 15)
+        && isValidBoundedList(data, 'questionsToImprove', 20)
+        && isValidBoundedList(data, 'recommendations', 15)
+        && isValidBoundedList(data, 'suggestedPracticeQuestions', 15)
+        && data.summary is string && data.summary.size() <= 3000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCvDocument(data) {
+      return data.keys().hasAll(['userId', 'fileName', 'fileType', 'summary', 'createdAt'])
+        && data.keys().hasOnly([
+          'userId', 'fileName', 'fileType', 'targetJobTitle', 'summary',
+          'education', 'experience', 'skills', 'projects', 'certifications',
+          'achievements', 'strengths', 'missingQualifications', 'suggestedQuestions',
+          'grammarIssues', 'wordingImprovements', 'improvedCareerSummary',
+          'atsRecommendations', 'improvedCvText',
+          'jobMatchScore', 'jobMatchSummary', 'createdAt'
+        ])
+        && data.userId is string && isValidId(data.userId)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+        && data.fileType is string && data.fileType.size() >= 1 && data.fileType.size() <= 40
+        && isValidOptionalString(data, 'targetJobTitle', 140)
+        && data.summary is string && data.summary.size() <= 2500
+        && isValidBoundedList(data, 'education', 20)
+        && isValidBoundedList(data, 'experience', 30)
+        && isValidBoundedList(data, 'skills', 60)
+        && isValidBoundedList(data, 'projects', 20)
+        && isValidBoundedList(data, 'certifications', 20)
+        && isValidBoundedList(data, 'achievements', 20)
+        && isValidBoundedList(data, 'strengths', 20)
+        && isValidBoundedList(data, 'missingQualifications', 20)
+        && isValidBoundedList(data, 'suggestedQuestions', 20)
+        && isValidBoundedList(data, 'grammarIssues', 20)
+        && isValidBoundedList(data, 'wordingImprovements', 20)
+        && isValidOptionalString(data, 'improvedCareerSummary', 2500)
+        && isValidBoundedList(data, 'atsRecommendations', 20)
+        && isValidOptionalString(data, 'improvedCvText', 15000)
+        && isValidOptionalNumber(data, 'jobMatchScore', 0, 100)
+        && isValidOptionalString(data, 'jobMatchSummary', 2000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCvDraft(data) {
+      return data.keys().hasAll(['userId', 'title', 'template', 'fullName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'userId', 'title', 'template', 'fullName', 'headline',
+          'email', 'phone', 'location', 'linkedin', 'website', 'summary',
+          'experience', 'education', 'skills', 'projects', 'certifications',
+          'languages', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && isValidId(data.userId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.template in ['classic', 'modern', 'minimal']
+        && data.fullName is string && data.fullName.size() <= 140
+        && isValidOptionalString(data, 'headline', 180)
+        && isValidOptionalString(data, 'email', 254)
+        && isValidOptionalString(data, 'phone', 60)
+        && isValidOptionalString(data, 'location', 140)
+        && isValidOptionalString(data, 'linkedin', 300)
+        && isValidOptionalString(data, 'website', 300)
+        && isValidOptionalString(data, 'summary', 3000)
+        && isValidBoundedList(data, 'experience', 25)
+        && isValidBoundedList(data, 'education', 15)
+        && isValidBoundedList(data, 'skills', 80)
+        && isValidBoundedList(data, 'projects', 20)
+        && isValidBoundedList(data, 'certifications', 20)
+        && isValidBoundedList(data, 'languages', 20)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCareerPlan(data) {
+      return data.keys().hasAll(['userId', 'targetRole', 'industry', 'createdAt'])
+        && data.keys().hasOnly([
+          'userId', 'targetRole', 'industry', 'currentLevel',
+          'skillGaps', 'recommendedRoles', 'learningRoadmap',
+          'portfolioProjects', 'weeklyPlan', 'practiceRecommendations',
+          'careerSuggestions', 'createdAt'
+        ])
+        && data.userId is string && isValidId(data.userId)
+        && data.targetRole is string && data.targetRole.size() >= 2 && data.targetRole.size() <= 140
+        && data.industry is string && data.industry.size() >= 2 && data.industry.size() <= 100
+        && isValidOptionalString(data, 'currentLevel', 60)
+        && isValidBoundedList(data, 'skillGaps', 20)
+        && isValidBoundedList(data, 'recommendedRoles', 15)
+        && isValidBoundedList(data, 'learningRoadmap', 20)
+        && isValidBoundedList(data, 'portfolioProjects', 15)
+        && isValidBoundedList(data, 'weeklyPlan', 12)
+        && isValidBoundedList(data, 'practiceRecommendations', 15)
+        && isValidOptionalString(data, 'careerSuggestions', 2500)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll(['userId', 'userEmail', 'subject', 'category', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'userEmail', 'name', 'subject', 'category', 'message', 'status', 'adminNote', 'createdAt', 'updatedAt'])
+        && data.userId is string && isValidId(data.userId)
+        && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 254
+        && isValidOptionalString(data, 'name', 120)
+        && data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 160
+        && data.category in ['technical', 'interview', 'account', 'payment', 'report', 'other']
+        && data.message is string && data.message.size() >= 10 && data.message.size() <= 3000
+        && data.status in ['open', 'in_progress', 'reviewed', 'resolved']
+        && isValidOptionalString(data, 'adminNote', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminLog(data) {
+      return data.keys().hasAll(['adminUid', 'adminEmail', 'action', 'targetType', 'details', 'createdAt'])
+        && data.keys().hasOnly(['adminUid', 'adminEmail', 'action', 'targetType', 'targetId', 'details', 'createdAt'])
+        && data.adminUid is string && isValidId(data.adminUid) && data.adminUid == request.auth.uid
+        && data.adminEmail is string && data.adminEmail.size() <= 254
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 120
+        && data.targetType is string && data.targetType.size() >= 1 && data.targetType.size() <= 80
+        && isValidOptionalString(data, 'targetId', 128)
+        && data.details is string && data.details.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    // ---------- Connection Probe ----------
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // ---------- Users (PII strictly owner or admin) ----------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() && isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().role == 'candidate'
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn() && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'headline', 'industry', 'experienceLevel',
+              'targetRole', 'phone', 'bio', 'photoURL',
+              'interviewsCompleted', 'averageScore', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // ---------- Admin Role Registry ----------
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(userId) && isValidAdminRecord(incoming(), userId) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // ---------- Subscriptions (prevent self-upgrading to paid tiers) ----------
+    match /subscriptions/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(userId) && isValidSubscription(incoming(), userId) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(userId) && isValidSubscription(incoming(), userId) && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // ---------- Platform Settings ----------
+    match /settings/public {
+      allow get: if true;
+      allow create, update: if isAdmin() && isValidPublicSettings(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /settings/pricing {
+      allow get: if true;
+      allow create, update: if isAdmin() && isValidPricingSettings(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /settings/content {
+      allow get: if true;
+      allow create, update: if isAdmin() && isValidSiteContent(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /settings/ai {
+      allow get: if isSignedIn();
+      allow create, update: if isAdmin() && isValidAiSettings(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // ---------- Interview Sessions ----------
+    match /interviews/{interviewId} {
+      allow get: if isValidId(interviewId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() && isValidId(interviewId)
+        && isValidInterview(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'in_progress'
+        && incoming().startedAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn() && isValidId(interviewId)
+        && isValidInterview(incoming())
+        && incoming().userId == existing().userId
+        && incoming().startedAt == existing().startedAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isVerified()
+            && existing().userId == request.auth.uid
+            && existing().status == 'in_progress'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'questionCount', 'status', 'overallScore', 'completedAt', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(interviewId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      match /turns/{turnId} {
+        allow get: if isValidId(interviewId) && isValidId(turnId) && isSignedIn() && (
+          get(/databases/$(database)/documents/interviews/$(interviewId)).data.userId == request.auth.uid ||
+          isAdmin()
+        );
+        allow list: if isSignedIn() && (
+          get(/databases/$(database)/documents/interviews/$(interviewId)).data.userId == request.auth.uid ||
+          isAdmin()
+        );
+        allow create: if isVerified() && isValidId(interviewId) && isValidId(turnId)
+          && isValidTurn(incoming())
+          && incoming().userId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/interviews/$(interviewId))
+          && get(/databases/$(database)/documents/interviews/$(interviewId)).data.userId == request.auth.uid;
+
+        allow update: if isVerified() && isValidId(interviewId) && isValidId(turnId)
+          && isValidTurn(incoming())
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && (
+            isAdmin() ||
+            (
+              existing().userId == request.auth.uid
+              && get(/databases/$(database)/documents/interviews/$(interviewId)).data.status == 'in_progress'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'answer', 'inputMode', 'scoreOverall', 'scores', 'feedback', 'exampleAnswer'
+              ])
+            )
+          );
+
+        allow delete: if isValidId(interviewId) && isValidId(turnId) && isAdmin();
+      }
+    }
+
+    // ---------- Performance Reports ----------
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() && isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/interviews/$(incoming().interviewId))
+        && get(/databases/$(database)/documents/interviews/$(incoming().interviewId)).data.userId == request.auth.uid;
+
+      allow update: if isAdmin() && isValidId(reportId) && isValidReport(incoming()) && incoming().userId == existing().userId && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(reportId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // ---------- CV Analysis Documents ----------
+    match /cvDocuments/{cvId} {
+      allow get: if isValidId(cvId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() && isValidId(cvId)
+        && isValidCvDocument(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if isVerified() && isValidId(cvId)
+        && isValidCvDocument(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (
+            existing().userId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['targetJobTitle', 'jobMatchScore', 'jobMatchSummary'])
+          )
+        );
+
+      allow delete: if isValidId(cvId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // ---------- CV Maker Drafts ----------
+    match /cvDrafts/{draftId} {
+      allow get: if isValidId(draftId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() && isValidId(draftId)
+        && isValidCvDraft(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified() && isValidId(draftId)
+        && isValidCvDraft(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().userId == request.auth.uid || isAdmin());
+
+      allow delete: if isValidId(draftId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // ---------- Career Improvement Plans ----------
+    match /careerPlans/{planId} {
+      allow get: if isValidId(planId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() && isValidId(planId)
+        && isValidCareerPlan(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(planId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // ---------- Support Tickets ----------
+    match /supportTickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(ticketId)
+        && isValidSupportTicket(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() && isValidId(ticketId)
+        && isValidSupportTicket(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(ticketId) && isAdmin();
+    }
+
+    // ---------- Immutable Administrator Activity Logs ----------
+    match /adminLogs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) && isValidAdminLog(incoming()) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

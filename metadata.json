@@ -1,0 +1,6 @@
+{
+  "name": "AI Interview Pro",
+  "description": "Universal AI-powered interview preparation platform with voice interviews, CV analysis, answer evaluation, performance reports, career roadmaps, and administrator management.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

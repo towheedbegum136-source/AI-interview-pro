@@ -1,0 +1,376 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Candidate or administrator profile record with role and stats.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["candidate", "admin"] },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "headline": { "type": "string", "maxLength": 180 },
+        "industry": { "type": "string", "maxLength": 100 },
+        "experienceLevel": { "type": "string", "maxLength": 60 },
+        "targetRole": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "bio": { "type": "string", "maxLength": 1200 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "interviewsCompleted": { "type": "integer" },
+        "averageScore": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "status", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authoritative administrator grant registry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "grantedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "PublicSettings": {
+      "title": "PublicSettings",
+      "description": "Non-sensitive platform branding, interviewer avatar, and WhatsApp contact settings.",
+      "type": "object",
+      "properties": {
+        "appName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "tagline": { "type": "string", "maxLength": 180 },
+        "interviewerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "interviewerTitle": { "type": "string", "maxLength": 120 },
+        "interviewerAvatarUrl": { "type": "string", "maxLength": 600 },
+        "interviewerVoiceStyle": { "type": "string", "maxLength": 80 },
+        "interviewerAppearance": { "type": "string", "enum": ["studio", "minimal", "classic"] },
+        "whatsappNumber": { "type": "string", "maxLength": 24, "pattern": "^[0-9]{0,20}$" },
+        "whatsappDefaultMessage": { "type": "string", "maxLength": 400 },
+        "appDownloadUrl": { "type": "string", "maxLength": 600 },
+        "supportedLanguages": { "type": "array" },
+        "defaultDurationMinutes": { "type": "integer" },
+        "defaultDifficulty": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced", "Executive"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appName", "interviewerName", "whatsappNumber", "whatsappDefaultMessage", "updatedAt"]
+    },
+    "AiSettings": {
+      "title": "AiSettings",
+      "description": "Administrator-managed Gemini model configuration and evaluation instructions.",
+      "type": "object",
+      "properties": {
+        "modelName": { "type": "string", "enum": ["gemini-helium", "gemini-4-neon", "gemini-3.5-flash-lite"] },
+        "systemInstructions": { "type": "string", "maxLength": 4000 },
+        "evaluationCriteria": { "type": "array" },
+        "maxQuestionsPerInterview": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["modelName", "systemInstructions", "maxQuestionsPerInterview", "updatedAt", "updatedBy"]
+    },
+    "InterviewSession": {
+      "title": "InterviewSession",
+      "description": "Single AI interview session metadata and live progress.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "industry": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "experienceLevel": { "type": "string", "maxLength": 60 },
+        "interviewType": { "type": "string", "enum": ["HR", "Technical", "Behavioral", "Practical", "Managerial", "Expert", "Complete Mock"] },
+        "difficulty": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced", "Executive"] },
+        "language": { "type": "string", "maxLength": 50 },
+        "durationMinutes": { "type": "integer" },
+        "cvId": { "type": "string", "maxLength": 128 },
+        "cvContextSummary": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["in_progress", "completed", "abandoned"] },
+        "questionCount": { "type": "integer" },
+        "targetQuestionCount": { "type": "integer" },
+        "overallScore": { "type": "number" },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "completedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "jobTitle", "industry", "experienceLevel", "interviewType", "difficulty", "language", "durationMinutes", "status", "questionCount", "targetQuestionCount", "startedAt", "updatedAt"]
+    },
+    "InterviewTurn": {
+      "title": "InterviewTurn",
+      "description": "Individual interview question, candidate response, and structured evaluation.",
+      "type": "object",
+      "properties": {
+        "turnNumber": { "type": "integer" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "question": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "questionCategory": { "type": "string", "maxLength": 80 },
+        "answer": { "type": "string", "maxLength": 8000 },
+        "inputMode": { "type": "string", "enum": ["text", "voice"] },
+        "scoreOverall": { "type": "number" },
+        "scores": { "type": "object" },
+        "feedback": { "type": "string", "maxLength": 3000 },
+        "exampleAnswer": { "type": "string", "maxLength": 3000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["turnNumber", "userId", "question", "inputMode", "createdAt"]
+    },
+    "PerformanceReport": {
+      "title": "PerformanceReport",
+      "description": "Detailed post-interview performance evaluation report.",
+      "type": "object",
+      "properties": {
+        "interviewId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobTitle": { "type": "string", "maxLength": 120 },
+        "industry": { "type": "string", "maxLength": 100 },
+        "interviewType": { "type": "string", "maxLength": 40 },
+        "experienceLevel": { "type": "string", "maxLength": 60 },
+        "overallScore": { "type": "number" },
+        "technicalKnowledge": { "type": "number" },
+        "communication": { "type": "number" },
+        "confidenceRating": { "type": "number" },
+        "problemSolving": { "type": "number" },
+        "answerQuality": { "type": "number" },
+        "roleSuitability": { "type": "number" },
+        "grammarFeedback": { "type": "string", "maxLength": 2000 },
+        "languageNotes": { "type": "string", "maxLength": 2000 },
+        "strengths": { "type": "array" },
+        "weaknesses": { "type": "array" },
+        "questionsToImprove": { "type": "array" },
+        "recommendations": { "type": "array" },
+        "suggestedPracticeQuestions": { "type": "array" },
+        "scoreDisclaimer": { "type": "string", "maxLength": 600 },
+        "summary": { "type": "string", "maxLength": 3000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["interviewId", "userId", "jobTitle", "industry", "overallScore", "summary", "createdAt"]
+    },
+    "CvDocument": {
+      "title": "CvDocument",
+      "description": "Structured CV analysis and optional job-description match evaluation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "fileType": { "type": "string", "maxLength": 40 },
+        "targetJobTitle": { "type": "string", "maxLength": 140 },
+        "summary": { "type": "string", "maxLength": 2500 },
+        "education": { "type": "array" },
+        "experience": { "type": "array" },
+        "skills": { "type": "array" },
+        "projects": { "type": "array" },
+        "certifications": { "type": "array" },
+        "achievements": { "type": "array" },
+        "strengths": { "type": "array" },
+        "missingQualifications": { "type": "array" },
+        "suggestedQuestions": { "type": "array" },
+        "grammarIssues": { "type": "array" },
+        "wordingImprovements": { "type": "array" },
+        "improvedCareerSummary": { "type": "string", "maxLength": 2500 },
+        "atsRecommendations": { "type": "array" },
+        "improvedCvText": { "type": "string", "maxLength": 15000 },
+        "jobMatchScore": { "type": "number" },
+        "jobMatchSummary": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fileName", "fileType", "summary", "createdAt"]
+    },
+    "CvDraft": {
+      "title": "CvDraft",
+      "description": "User-built editable CV draft saved from the CV Maker with template choice and structured sections.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "template": { "type": "string", "enum": ["classic", "modern", "minimal"] },
+        "fullName": { "type": "string", "maxLength": 140 },
+        "headline": { "type": "string", "maxLength": 180 },
+        "email": { "type": "string", "maxLength": 254 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "location": { "type": "string", "maxLength": 140 },
+        "linkedin": { "type": "string", "maxLength": 300 },
+        "website": { "type": "string", "maxLength": 300 },
+        "summary": { "type": "string", "maxLength": 3000 },
+        "experience": { "type": "array" },
+        "education": { "type": "array" },
+        "skills": { "type": "array" },
+        "projects": { "type": "array" },
+        "certifications": { "type": "array" },
+        "languages": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "template", "fullName", "createdAt", "updatedAt"]
+    },
+    "CareerPlan": {
+      "title": "CareerPlan",
+      "description": "Personalized skill-gap roadmap and weekly preparation plan.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetRole": { "type": "string", "maxLength": 140 },
+        "industry": { "type": "string", "maxLength": 100 },
+        "currentLevel": { "type": "string", "maxLength": 60 },
+        "skillGaps": { "type": "array" },
+        "recommendedRoles": { "type": "array" },
+        "learningRoadmap": { "type": "array" },
+        "portfolioProjects": { "type": "array" },
+        "weeklyPlan": { "type": "array" },
+        "practiceRecommendations": { "type": "array" },
+        "careerSuggestions": { "type": "string", "maxLength": 2500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "targetRole", "industry", "createdAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Candidate support request or reported application problem.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "name": { "type": "string", "maxLength": 120 },
+        "subject": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["technical", "interview", "account", "payment", "report", "other"] },
+        "message": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["open", "in_progress", "reviewed", "resolved"] },
+        "adminNote": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userEmail", "subject", "category", "message", "status", "createdAt", "updatedAt"]
+    },
+    "PricingSettings": {
+      "title": "PricingSettings",
+      "description": "Admin-editable subscription tiers, billing amounts, and monthly interview limits.",
+      "type": "object",
+      "properties": {
+        "currency": { "type": "string", "maxLength": 10 },
+        "currencySymbol": { "type": "string", "maxLength": 6 },
+        "enforceLimits": { "type": "boolean" },
+        "plans": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["currency", "currencySymbol", "enforceLimits", "plans", "updatedAt"]
+    },
+    "SiteContentSettings": {
+      "title": "SiteContentSettings",
+      "description": "Admin-editable marketing copy, About details, social links, FAQs, and authentic testimonials.",
+      "type": "object",
+      "properties": {
+        "heroHeadline": { "type": "string", "maxLength": 200 },
+        "heroSubheadline": { "type": "string", "maxLength": 600 },
+        "aboutMission": { "type": "string", "maxLength": 1000 },
+        "aboutVision": { "type": "string", "maxLength": 1000 },
+        "aboutWhatIs": { "type": "string", "maxLength": 1500 },
+        "aboutHowAiWorks": { "type": "string", "maxLength": 2000 },
+        "aboutWhyChoose": { "type": "array" },
+        "aboutGoals": { "type": "string", "maxLength": 1200 },
+        "contactEmail": { "type": "string", "maxLength": 254 },
+        "contactLocation": { "type": "string", "maxLength": 200 },
+        "socialLinks": { "type": "object" },
+        "faqs": { "type": "array" },
+        "testimonials": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["heroHeadline", "heroSubheadline", "faqs", "testimonials", "updatedAt"]
+    },
+    "UserSubscription": {
+      "title": "UserSubscription",
+      "description": "Admin-managed or Stripe-verified subscription tier assignment.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "planId": { "type": "string", "enum": ["free", "pro", "premium"] },
+        "billingCycle": { "type": "string", "enum": ["monthly", "yearly"] },
+        "status": { "type": "string", "enum": ["active", "canceled", "past_due"] },
+        "source": { "type": "string", "enum": ["stripe", "admin", "default"] },
+        "stripeCustomerId": { "type": "string", "maxLength": 128 },
+        "stripeSubscriptionId": { "type": "string", "maxLength": 128 },
+        "currentPeriodEnd": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "planId", "billingCycle", "status", "source", "updatedAt"]
+    },
+    "AdminLog": {
+      "title": "AdminLog",
+      "description": "Immutable audit record of administrator actions.",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "action": { "type": "string", "maxLength": 120 },
+        "targetType": { "type": "string", "maxLength": 80 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "adminEmail", "action", "targetType", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile records with PII restricted to owner or admin."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Verified administrator role assignments."
+    },
+    "/settings/public": {
+      "schema": { "$ref": "#/entities/PublicSettings" },
+      "description": "Non-sensitive platform branding, avatar, and WhatsApp contact settings."
+    },
+    "/settings/ai": {
+      "schema": { "$ref": "#/entities/AiSettings" },
+      "description": "Administrator-managed AI model and interview instructions."
+    },
+    "/settings/pricing": {
+      "schema": { "$ref": "#/entities/PricingSettings" },
+      "description": "Publicly readable subscription plan pricing and limits."
+    },
+    "/settings/content": {
+      "schema": { "$ref": "#/entities/SiteContentSettings" },
+      "description": "Publicly readable site copy, About info, FAQs, social links, and testimonials."
+    },
+    "/subscriptions/{userId}": {
+      "schema": { "$ref": "#/entities/UserSubscription" },
+      "description": "User subscription records readable by owner or admin and writable only by admins."
+    },
+    "/interviews/{interviewId}": {
+      "schema": { "$ref": "#/entities/InterviewSession" },
+      "description": "Candidate interview sessions."
+    },
+    "/interviews/{interviewId}/turns/{turnId}": {
+      "schema": { "$ref": "#/entities/InterviewTurn" },
+      "description": "Turn-by-turn interview questions, answers, and evaluations."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/PerformanceReport" },
+      "description": "Completed interview performance reports."
+    },
+    "/cvDocuments/{cvId}": {
+      "schema": { "$ref": "#/entities/CvDocument" },
+      "description": "Structured CV analysis documents without binary blobs."
+    },
+    "/cvDrafts/{draftId}": {
+      "schema": { "$ref": "#/entities/CvDraft" },
+      "description": "User-built editable CV drafts created in CV Maker."
+    },
+    "/careerPlans/{planId}": {
+      "schema": { "$ref": "#/entities/CareerPlan" },
+      "description": "Saved career improvement plans and roadmaps."
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Candidate support requests and problem reports."
+    },
+    "/adminLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminLog" },
+      "description": "Immutable administrator activity audit logs."
+    }
+  }
+}
