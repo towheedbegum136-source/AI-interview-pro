@@ -15,17 +15,27 @@ import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 import { GoogleGenAI } from '@google/genai';
 
 const PORT = Number(process.env.PORT) || 3000;
-const IS_VERCEL = Boolean(process.env.VERCEL);
+const IS_VERCEL = Boolean(
+  process.env.VERCEL || process.env.VERCEL_ENV || process.env.AWS_LAMBDA_FUNCTION_NAME,
+);
 const BOOTSTRAPPED_ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'towheedbegum136@gmail.com').toLowerCase();
 
-const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const CURRENT_DIR =
+  typeof import.meta?.url === 'string' && import.meta.url
+    ? path.dirname(fileURLToPath(import.meta.url))
+    : process.cwd();
+
+// Non-secret public Firebase identifiers (mirrors firebase-applet-config.json)
+const DEFAULT_FIREBASE_PROJECT_ID = 'hypnic-dispatcher-m6gf7';
+const DEFAULT_FIRESTORE_DB_ID = 'ai-studio-01a0f53d-8be5-4841-8d4e-556bb2813fd3';
 
 // Load Firebase config from firebase-applet-config.json (works both locally and in Vercel bundle)
 let firebaseProjectId = process.env.FIREBASE_PROJECT_ID?.trim() || '';
-let firestoreDatabaseId = process.env.FIRESTORE_DATABASE_ID?.trim() || '(default)';
+let firestoreDatabaseId = process.env.FIRESTORE_DATABASE_ID?.trim() || '';
 for (const candidate of [
   path.resolve(process.cwd(), 'firebase-applet-config.json'),
   path.resolve(CURRENT_DIR, 'firebase-applet-config.json'),
+  path.resolve(CURRENT_DIR, '..', 'firebase-applet-config.json'),
 ]) {
   try {
     if (!fs.existsSync(candidate)) continue;
@@ -33,8 +43,8 @@ for (const candidate of [
       projectId?: string;
       firestoreDatabaseId?: string;
     };
-    if (!firebaseProjectId) firebaseProjectId = raw.projectId || '';
-    if (firestoreDatabaseId === '(default)' && raw.firestoreDatabaseId) {
+    if (!firebaseProjectId && raw.projectId) firebaseProjectId = raw.projectId;
+    if (!firestoreDatabaseId && raw.firestoreDatabaseId) {
       firestoreDatabaseId = raw.firestoreDatabaseId;
     }
     break;
@@ -42,9 +52,8 @@ for (const candidate of [
     // Try next candidate
   }
 }
-if (!firebaseProjectId) {
-  console.warn('Warning: firebase-applet-config.json could not be read on startup.');
-}
+if (!firebaseProjectId) firebaseProjectId = DEFAULT_FIREBASE_PROJECT_ID;
+if (!firestoreDatabaseId) firestoreDatabaseId = DEFAULT_FIRESTORE_DB_ID;
 
 // Uploads directory for admin-uploaded interviewer avatars (/tmp on Vercel read-only filesystem)
 const AVATAR_UPLOAD_DIR = IS_VERCEL
@@ -61,11 +70,20 @@ const firebaseJWKS = createRemoteJWKSet(
   new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'),
 );
 
-// Shared server-side Gemini client
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-});
+// Lazy server-side Gemini client so cold starts never fail if env vars are missing
+let cachedAiClient: GoogleGenAI | null = null;
+function getAi(): GoogleGenAI {
+  if (!isGeminiConfigured()) {
+    throw new Error('GEMINI_API_KEY_MISSING');
+  }
+  if (!cachedAiClient) {
+    cachedAiClient = new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY?.trim(),
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
+  }
+  return cachedAiClient;
+}
 
 function getStripeClient(): Stripe | null {
   const key = process.env.STRIPE_SECRET_KEY?.trim();
@@ -207,10 +225,17 @@ function requireAdmin(req: AuthenticatedRequest, res: Response, next: NextFuncti
 
 function extractGeminiError(error: unknown): { status: number; message: string } {
   const raw = error instanceof Error ? error.message : String(error);
+  if (raw.includes('GEMINI_API_KEY_MISSING')) {
+    return {
+      status: 503,
+      message:
+        'GEMINI_API_KEY is not configured on the server. Add GEMINI_API_KEY in your hosting Environment Variables and redeploy.',
+    };
+  }
   if (raw.includes('PERMISSION_DENIED') || raw.includes('API_KEY_INVALID') || raw.includes('403')) {
     return {
       status: 502,
-      message: 'The AI service key is missing or invalid. Please check Settings > Secrets in AI Studio.',
+      message: 'The AI service key is missing or invalid. Please check your GEMINI_API_KEY environment variable.',
     };
   }
   if (raw.includes('RESOURCE_EXHAUSTED') || raw.includes('429')) {
@@ -718,7 +743,7 @@ function createApiApp() {
       .join('\n\n');
 
     try {
-      const interaction = await ai.interactions.create({
+      const interaction = await getAi().interactions.create({
         model: 'gemini-helium',
         system_instruction: systemInstruction,
         input: prompt,
@@ -812,7 +837,7 @@ function createApiApp() {
     ].join('\n');
 
     try {
-      const interaction = await ai.interactions.create({
+      const interaction = await getAi().interactions.create({
         model,
         system_instruction: systemInstruction,
         input: prompt,
@@ -885,7 +910,7 @@ function createApiApp() {
       .join('\n\n');
 
     try {
-      const interaction = await ai.interactions.create({
+      const interaction = await getAi().interactions.create({
         model,
         system_instruction: systemInstruction,
         input: prompt,
@@ -972,7 +997,7 @@ function createApiApp() {
     ].join('\n\n');
 
     try {
-      const interaction = await ai.interactions.create({
+      const interaction = await getAi().interactions.create({
         model,
         system_instruction: systemInstruction,
         input: prompt,
@@ -1140,7 +1165,7 @@ function createApiApp() {
 
       try {
         const interaction = await callGeminiWithRetry(() =>
-          ai.interactions.create({
+          getAi().interactions.create({
             model,
             system_instruction: systemInstruction,
             input: contentBlocks as never,
@@ -1258,7 +1283,7 @@ function createApiApp() {
       .join('\n');
 
     try {
-      const interaction = await ai.interactions.create({
+      const interaction = await getAi().interactions.create({
         model,
         system_instruction: systemInstruction,
         input: prompt,
@@ -1360,7 +1385,7 @@ function createApiApp() {
 
     try {
       const interaction = await callGeminiWithRetry(() =>
-        ai.interactions.create({
+        getAi().interactions.create({
           model,
           system_instruction: systemInstruction,
           input: prompt,
@@ -1443,7 +1468,7 @@ function createApiApp() {
           .join('\n\n');
 
         const interaction = await callGeminiWithRetry(() =>
-          ai.interactions.create({
+          getAi().interactions.create({
             model,
             system_instruction: strictRules,
             input: prompt,
@@ -1483,7 +1508,7 @@ function createApiApp() {
           .join('\n\n');
 
         const interaction = await callGeminiWithRetry(() =>
-          ai.interactions.create({
+          getAi().interactions.create({
             model,
             system_instruction: strictRules,
             input: prompt,
@@ -1528,7 +1553,7 @@ function createApiApp() {
         .join('\n\n');
 
       const interaction = await callGeminiWithRetry(() =>
-        ai.interactions.create({
+        getAi().interactions.create({
           model,
           system_instruction: strictRules,
           input: prompt,
@@ -1611,7 +1636,7 @@ function createApiApp() {
 
     try {
       const interaction = await callGeminiWithRetry(() =>
-        ai.interactions.create({
+        getAi().interactions.create({
           model,
           system_instruction: systemInstruction,
           input: conversationInput as never,
@@ -1652,7 +1677,8 @@ export default app;
 
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
-    const { createServer: createViteServer } = await import('vite');
+    const vitePkg = 'vite';
+    const { createServer: createViteServer } = await import(vitePkg);
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
