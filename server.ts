@@ -4,6 +4,7 @@ dotenv.config();
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import rateLimit from 'express-rate-limit';
 import multer from 'multer';
@@ -12,29 +13,48 @@ import Stripe from 'stripe';
 import { z } from 'zod';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 import { GoogleGenAI } from '@google/genai';
-import { createServer as createViteServer } from 'vite';
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
+const IS_VERCEL = Boolean(process.env.VERCEL);
 const BOOTSTRAPPED_ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'towheedbegum136@gmail.com').toLowerCase();
 
-// Load Firebase config from firebase-applet-config.json
-const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
-let firebaseProjectId = '';
-let firestoreDatabaseId = '(default)';
-try {
-  const raw = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as {
-    projectId?: string;
-    firestoreDatabaseId?: string;
-  };
-  firebaseProjectId = raw.projectId || '';
-  firestoreDatabaseId = raw.firestoreDatabaseId || '(default)';
-} catch {
+const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
+
+// Load Firebase config from firebase-applet-config.json (works both locally and in Vercel bundle)
+let firebaseProjectId = process.env.FIREBASE_PROJECT_ID?.trim() || '';
+let firestoreDatabaseId = process.env.FIRESTORE_DATABASE_ID?.trim() || '(default)';
+for (const candidate of [
+  path.resolve(process.cwd(), 'firebase-applet-config.json'),
+  path.resolve(CURRENT_DIR, 'firebase-applet-config.json'),
+]) {
+  try {
+    if (!fs.existsSync(candidate)) continue;
+    const raw = JSON.parse(fs.readFileSync(candidate, 'utf-8')) as {
+      projectId?: string;
+      firestoreDatabaseId?: string;
+    };
+    if (!firebaseProjectId) firebaseProjectId = raw.projectId || '';
+    if (firestoreDatabaseId === '(default)' && raw.firestoreDatabaseId) {
+      firestoreDatabaseId = raw.firestoreDatabaseId;
+    }
+    break;
+  } catch {
+    // Try next candidate
+  }
+}
+if (!firebaseProjectId) {
   console.warn('Warning: firebase-applet-config.json could not be read on startup.');
 }
 
-// Uploads directory for admin-uploaded interviewer avatars
-const AVATAR_UPLOAD_DIR = path.resolve(process.cwd(), 'uploads', 'avatars');
-fs.mkdirSync(AVATAR_UPLOAD_DIR, { recursive: true });
+// Uploads directory for admin-uploaded interviewer avatars (/tmp on Vercel read-only filesystem)
+const AVATAR_UPLOAD_DIR = IS_VERCEL
+  ? path.join('/tmp', 'uploads', 'avatars')
+  : path.resolve(process.cwd(), 'uploads', 'avatars');
+try {
+  fs.mkdirSync(AVATAR_UPLOAD_DIR, { recursive: true });
+} catch {
+  console.warn('Warning: Avatar upload directory could not be initialized.');
+}
 
 // Google's public JWKS endpoint for verifying Firebase ID tokens (zero IAM required)
 const firebaseJWKS = createRemoteJWKSet(
@@ -418,7 +438,7 @@ const careerAssistantSchema = z.object({
   modelName: z.string().max(60).optional(),
 });
 
-async function startServer() {
+function createApiApp() {
   const app = express();
   app.set('trust proxy', 1);
 
@@ -1619,7 +1639,20 @@ async function startServer() {
     next(err);
   });
 
+  // Return clean JSON 404 for unknown API paths instead of falling through to SPA HTML
+  app.use('/api', (_req: Request, res: Response) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  return app;
+}
+
+export const app = createApiApp();
+export default app;
+
+async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -1638,7 +1671,9 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+if (!IS_VERCEL) {
+  startServer().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}
