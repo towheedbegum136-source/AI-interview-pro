@@ -70,15 +70,34 @@ const firebaseJWKS = createRemoteJWKSet(
   new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'),
 );
 
+function resolveGeminiApiKey(): string {
+  const candidates = [
+    process.env.GEMINI_API_KEY,
+    process.env.GOOGLE_API_KEY,
+    process.env.GOOGLE_GENAI_API_KEY,
+    process.env.VITE_GEMINI_API_KEY,
+  ];
+  for (const raw of candidates) {
+    const cleaned = (raw || '').trim().replace(/^["']+|["']+$/g, '').trim();
+    if (cleaned && cleaned !== 'MY_GEMINI_API_KEY') {
+      return cleaned;
+    }
+  }
+  return '';
+}
+
 // Lazy server-side Gemini client so cold starts never fail if env vars are missing
 let cachedAiClient: GoogleGenAI | null = null;
+let cachedAiKey = '';
 function getAi(): GoogleGenAI {
-  if (!isGeminiConfigured()) {
+  const key = resolveGeminiApiKey();
+  if (!key) {
     throw new Error('GEMINI_API_KEY_MISSING');
   }
-  if (!cachedAiClient) {
+  if (!cachedAiClient || cachedAiKey !== key) {
+    cachedAiKey = key;
     cachedAiClient = new GoogleGenAI({
-      apiKey: process.env.GEMINI_API_KEY?.trim(),
+      apiKey: key,
       httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
     });
   }
@@ -229,7 +248,7 @@ function extractGeminiError(error: unknown): { status: number; message: string }
     return {
       status: 503,
       message:
-        'GEMINI_API_KEY is not configured on the server. Add GEMINI_API_KEY in your hosting Environment Variables and redeploy.',
+        'GEMINI_API_KEY was not found in this deployment. In Vercel → Settings → Environment Variables, add GEMINI_API_KEY (checked for Production), then trigger a Redeploy.',
     };
   }
   if (raw.includes('PERMISSION_DENIED') || raw.includes('API_KEY_INVALID') || raw.includes('403')) {
@@ -257,8 +276,7 @@ function extractGeminiError(error: unknown): { status: number; message: string }
 }
 
 function isGeminiConfigured(): boolean {
-  const key = process.env.GEMINI_API_KEY?.trim() || '';
-  return Boolean(key && key !== 'MY_GEMINI_API_KEY');
+  return Boolean(resolveGeminiApiKey());
 }
 
 async function callGeminiWithRetry<T>(fn: () => Promise<T>, maxAttempts = 2): Promise<T> {

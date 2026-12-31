@@ -50,14 +50,32 @@ try {
 var firebaseJWKS = createRemoteJWKSet(
   new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com")
 );
+function resolveGeminiApiKey() {
+  const candidates = [
+    process.env.GEMINI_API_KEY,
+    process.env.GOOGLE_API_KEY,
+    process.env.GOOGLE_GENAI_API_KEY,
+    process.env.VITE_GEMINI_API_KEY
+  ];
+  for (const raw of candidates) {
+    const cleaned = (raw || "").trim().replace(/^["']+|["']+$/g, "").trim();
+    if (cleaned && cleaned !== "MY_GEMINI_API_KEY") {
+      return cleaned;
+    }
+  }
+  return "";
+}
 var cachedAiClient = null;
+var cachedAiKey = "";
 function getAi() {
-  if (!isGeminiConfigured()) {
+  const key = resolveGeminiApiKey();
+  if (!key) {
     throw new Error("GEMINI_API_KEY_MISSING");
   }
-  if (!cachedAiClient) {
+  if (!cachedAiClient || cachedAiKey !== key) {
+    cachedAiKey = key;
     cachedAiClient = new GoogleGenAI({
-      apiKey: process.env.GEMINI_API_KEY?.trim(),
+      apiKey: key,
       httpOptions: { headers: { "User-Agent": "aistudio-build" } }
     });
   }
@@ -167,7 +185,7 @@ function extractGeminiError(error) {
   if (raw.includes("GEMINI_API_KEY_MISSING")) {
     return {
       status: 503,
-      message: "GEMINI_API_KEY is not configured on the server. Add GEMINI_API_KEY in your hosting Environment Variables and redeploy."
+      message: "GEMINI_API_KEY was not found in this deployment. In Vercel \u2192 Settings \u2192 Environment Variables, add GEMINI_API_KEY (checked for Production), then trigger a Redeploy."
     };
   }
   if (raw.includes("PERMISSION_DENIED") || raw.includes("API_KEY_INVALID") || raw.includes("403")) {
@@ -194,8 +212,7 @@ function extractGeminiError(error) {
   };
 }
 function isGeminiConfigured() {
-  const key = process.env.GEMINI_API_KEY?.trim() || "";
-  return Boolean(key && key !== "MY_GEMINI_API_KEY");
+  return Boolean(resolveGeminiApiKey());
 }
 async function callGeminiWithRetry(fn, maxAttempts = 2) {
   let lastError;
